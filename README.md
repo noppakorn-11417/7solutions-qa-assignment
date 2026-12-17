@@ -100,7 +100,7 @@ npm run auth          # log in now; without .env credentials, log in by hand (QR
 npm run report        # HTML report (traces, screenshots and videos of failures)
 ```
 
-Last full run (17 Dec 2026): **49 passed in 95 seconds** (5 guest and 44 member tests). 4 of them are the known bugs
+Last full run (17 Dec 2026, Playwright's Chromium 160): **49 passed in 2 minutes** (5 guest and 44 member tests). 4 of them are the known bugs
 below; Playwright's list reporter marks those with ✘ but counts them as passed.
 
 ### Two obstacles on the real site, and how they are handled
