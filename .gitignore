@@ -5,3 +5,5 @@ test-results/
 playwright-report/
 blob-report/
 .DS_Store
+# Office lock files while a document is open
+~$*
