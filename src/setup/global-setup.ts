@@ -1,12 +1,13 @@
 /**
  * Runs once before the tests:
  * 1. Makes sure there is a valid Cloudflare clearance for anonymous runs (.auth/guest.json).
- * 2. Checks whether the LINE member session (.auth/user.json) is still logged in.
+ * 2. Checks whether the LINE member session (.auth/user.json) is still logged in. When it is missing or expired and
+ *    LINE_EMAIL / LINE_PASSWORD are set, logs in again (member-login.ts; waits for the 2FA code on the phone).
  * 3. Writes .auth/status.json, which the fixtures use to pick the User-Agent and to skip member tests
  *    with a clear reason when there is no valid session.
  *
- * Headless Chrome cannot pass the Cloudflare challenge itself, so when the clearance is missing or
- * expired a real Chrome window opens for a few seconds to renew it.
+ * A headless browser cannot pass the Cloudflare challenge itself, so when the clearance is missing or
+ * expired a browser window opens for a few seconds to renew it.
  */
 import fs from 'node:fs';
 import { chromium, type Browser } from '@playwright/test';
@@ -24,6 +25,7 @@ import {
   type SessionStatus,
 } from '../support/site';
 import { LOGIN_REQUIRED_TEXT } from '../pages/components/login-required.modal';
+import { lineCredentials, logInMember } from './member-login';
 
 type Probe = 'ok' | 'challenge' | 'logged-out';
 
@@ -49,7 +51,7 @@ async function probe(browser: Browser, statePath: string, userAgent: string, pat
   }
 }
 
-/** Opens real Chrome to pass the Cloudflare challenge and stores the new cf_clearance cookie. */
+/** Opens a headed browser to pass the Cloudflare challenge and stores the new cf_clearance cookie. */
 async function renewClearance(statePath: string): Promise<void> {
   const browser = await chromium.launch({ ...chromeLaunchOptions, headless: false });
   try {
@@ -61,13 +63,29 @@ async function renewClearance(statePath: string): Promise<void> {
     const page = await context.newPage();
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     if (!(await waitForCloudflare(page, 60_000))) {
-      throw new Error('Cloudflare challenge was not passed in real Chrome; open the site manually once and retry.');
+      throw new Error('Cloudflare challenge was not passed in the browser window; open the site manually once and retry.');
     }
     await page.waitForLoadState('networkidle').catch(() => undefined);
     await context.storageState({ path: statePath });
   } finally {
     await browser.close();
   }
+}
+
+/** Checks the saved member session; logs in again with LINE_EMAIL / LINE_PASSWORD when it is missing or expired. */
+async function memberSession(browser: Browser, userAgent: string): Promise<MemberSession> {
+  if (fs.existsSync(MEMBER_STATE)) {
+    let result = await probe(browser, MEMBER_STATE, userAgent, '/nok-cash');
+    if (result === 'challenge') {
+      await renewClearance(MEMBER_STATE);
+      result = await probe(browser, MEMBER_STATE, userAgent, '/nok-cash');
+    }
+    if (result === 'ok') return 'valid';
+  }
+  if (lineCredentials() && (await logInMember())) {
+    return (await probe(browser, MEMBER_STATE, userAgent, '/nok-cash')) === 'ok' ? 'valid' : 'expired';
+  }
+  return fs.existsSync(MEMBER_STATE) ? 'expired' : 'missing';
 }
 
 export default async function globalSetup(): Promise<void> {
@@ -82,20 +100,13 @@ export default async function globalSetup(): Promise<void> {
       await renewClearance(GUEST_STATE);
     }
 
-    let member: MemberSession = 'missing';
-    if (fs.existsSync(MEMBER_STATE)) {
-      let result = await probe(browser, MEMBER_STATE, userAgent, '/nok-cash');
-      if (result === 'challenge') {
-        await renewClearance(MEMBER_STATE);
-        result = await probe(browser, MEMBER_STATE, userAgent, '/nok-cash');
-      }
-      member = result === 'ok' ? 'valid' : 'expired';
-    }
-
+    const member = await memberSession(browser, userAgent);
     const status: SessionStatus = { userAgent, member };
     fs.writeFileSync(SESSION_STATUS, JSON.stringify(status, null, 2));
     if (member !== 'valid') {
-      console.warn(`[setup] Member session is ${member}: member tests will be skipped. Run "npm run auth" to log in.`);
+      console.warn(
+        `[setup] Member session is ${member}: member tests will be skipped. Set LINE_EMAIL and LINE_PASSWORD in .env, or run "npm run auth".`,
+      );
     }
   } finally {
     await browser.close();

@@ -15,8 +15,7 @@ export default defineConfig<TestOptions>({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: BASE_URL,
-    channel: chromeLaunchOptions.channel,
-    launchOptions: { args: chromeLaunchOptions.args, ignoreDefaultArgs: chromeLaunchOptions.ignoreDefaultArgs },
+    launchOptions: chromeLaunchOptions,
     locale: 'th-TH',
     timezoneId: 'Asia/Bangkok',
     viewport: { width: 1280, height: 900 },

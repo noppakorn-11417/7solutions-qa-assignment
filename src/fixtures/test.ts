@@ -34,7 +34,7 @@ export const test = base.extend<TestOptions & PageObjects, WorkerFixtures>({
     { scope: 'worker' },
   ],
 
-  // Same User-Agent as the real Chrome that obtained the Cloudflare clearance.
+  // Same User-Agent as the headed browser that obtained the Cloudflare clearance.
   userAgent: async ({ sessionStatus }, use) => {
     await use(sessionStatus.userAgent);
   },
@@ -43,7 +43,7 @@ export const test = base.extend<TestOptions & PageObjects, WorkerFixtures>({
     if (account === 'member') {
       testInfo.skip(
         sessionStatus.member !== 'valid',
-        `Member session is ${sessionStatus.member}: run "npm run auth" to log in with LINE once.`,
+        `Member session is ${sessionStatus.member}: set LINE_EMAIL and LINE_PASSWORD in .env, or run "npm run auth".`,
       );
       await use(MEMBER_STATE);
     } else {
