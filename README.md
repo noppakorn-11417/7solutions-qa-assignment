@@ -2,7 +2,7 @@
 
 | Part | Deliverable |
 |---|---|
-| 1. TwoSum (LeetCode) | Submitted separately as a LeetCode link |
+| 1. TwoSum (LeetCode) | [`leetcode/two_sum.py`](leetcode/two_sum.py): hash map of value → index, then one loop over the numbers, O(n) time and O(n) space |
 | 2. Scenario design and methodology | [`docs/NokCash_Test_Scenarios.xlsx`](docs/NokCash_Test_Scenarios.xlsx) |
 | 3. Automated testing (Page Object Model) | This repository: Playwright + TypeScript |
 
